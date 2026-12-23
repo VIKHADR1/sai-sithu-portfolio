@@ -33,7 +33,8 @@ void main() {
   p.yz = mat2(cos(pitch),-sin(pitch),sin(pitch),cos(pitch))*p.yz;
   gl_Position = vec4(p.x,-p.y,0.,1.65 - p.z*.35*wave);
   gl_PointSize = size*(1.+wave*seed);
-  color = vec4(mix(rgb,vec3(1.,.3,.05),wave*seed),1.-.65*wave);
+  float fade = 1.-smoothstep(.62,.99,length(gl_Position.xy / gl_Position.w));
+  color = vec4(mix(rgb,vec3(1.,.3,.05),wave*seed),(1.-.65*wave)*fade);
 }`
 
 const fragment = `#version 300 es
@@ -43,7 +44,7 @@ out vec4 outColor;
 void main() { outColor = color; }
 `
 
-export function createPortrait(canvas: HTMLCanvasElement, image: HTMLImageElement) {
+export function createPortrait(canvas: HTMLCanvasElement | OffscreenCanvas, image: HTMLImageElement | ImageBitmap) {
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     antialias: false,
@@ -80,14 +81,13 @@ export function createPortrait(canvas: HTMLCanvasElement, image: HTMLImageElemen
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
   return {
-    render(amount: number, x: number, y: number) {
-      const pixels = Math.min(1460, Math.round(canvas.clientWidth * window.devicePixelRatio))
+    render(amount: number, x: number, y: number, pixels: number,compact:boolean) {
       if (canvas.width !== pixels) {
         canvas.width = pixels
         canvas.height = pixels
         gl.viewport(0, 0, pixels, pixels)
       }
-      const count = Math.min(540, Math.ceil(pixels / 1.65))
+      const count = Math.min(compact?220:540, Math.ceil(pixels / 1.65))
       gl.uniform1i(grid, count)
       gl.uniform1f(size, (pixels / (count * 1.65)) * 1.14)
       gl.uniform1f(scatter, amount)

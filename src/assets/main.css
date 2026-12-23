@@ -55,27 +55,10 @@ body,
   background: radial-gradient(ellipse at center, #161514, #080808 85%);
 }
 .space svg {
-  opacity: var(--depth, 1);
-  transform: translateX(var(--drift, 0vw)) scale(1.04);
+  transform: scale(1.04);
 }
 .panel.in-view [data-orbit] {
   pointer-events: auto;
-}
-/* Only the content moves. Cancel the native strip displacement at each
-   element, then project its X/Z coordinates around its own center. */
-:root:not([data-calm]) .in-view [data-orbit] {
-  --z-distance: calc(var(--recession) * (1.7 + 1.85 * var(--depth-factor, 1.1)));
-  --zoom: calc(1 / (1 + var(--z-distance)));
-  --pivot-x: calc((1 - var(--zoom)) * var(--anchor, 0px));
-  --coast: calc(var(--trail, 0) * var(--follow, 0.25));
-  --blend: clamp(0, (var(--fade-end, 0.8) - var(--distance)) / 0.34, 1);
-  translate: calc(
-      var(--pivot-x) + var(--sweep) * var(--radius, 60vw) + (var(--coast) - var(--travel)) * 100vw
-    )
-    0;
-  rotate: y calc((var(--travel) + var(--coast)) * var(--yaw, 38deg));
-  scale: var(--zoom);
-  opacity: calc(var(--blend) * var(--blend) * (3 - 2 * var(--blend)));
 }
 [data-orbit='left'] {
   --anchor: min(24vw, 390px);
@@ -286,9 +269,7 @@ header .text-link {
     gap: 14px;
   }
 }
-:root[data-calm] .panel {
-  --travel: 0 !important;
-}
+
 :root[data-calm] *,
 :root[data-calm] *::before,
 :root[data-calm] *::after {

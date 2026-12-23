@@ -19,7 +19,6 @@
   font-weight: 400;
   background: var(--black);
   color: var(--text);
-  --travel: 0;
   scrollbar-color: #494949 var(--black);
   scrollbar-width: thin;
 }

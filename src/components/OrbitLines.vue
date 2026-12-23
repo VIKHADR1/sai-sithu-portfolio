@@ -95,4 +95,9 @@ ellipse {
     stroke-dashoffset: 0;
   }
 }
+@media (pointer:coarse), (max-width:760px) {
+  .glow,.ember,.satellite {filter:none}
+  .glow {stroke-width:9;opacity:.16}
+  .ember {r:7px}
+}
 </style>

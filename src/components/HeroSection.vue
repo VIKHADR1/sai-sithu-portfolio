@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
-import { useEventListener, useElementVisibility, useNow, useRafFn } from '@vueuse/core'
+import { useEventListener, useElementVisibility, useNow, useRafFn, useResizeObserver } from '@vueuse/core'
 import { ArrowRight, RotateCcw } from '@lucide/vue'
 import scan from '@/assets/sai-scan.webp'
 import OrbitLines from './OrbitLines.vue'
 import HeroName from './HeroName.vue'
 import { createPortrait } from './portrait'
-import { calm } from '@/motion'
+import { calm,compact,moving } from '@/motion'
 
 const hero = ref<HTMLElement>()
 const scene = ref<HTMLElement>()
@@ -23,8 +23,63 @@ const format = new Intl.DateTimeFormat('en-GB', {
 })
 const time = computed(() => format.format(now.value))
 let cloud: ReturnType<typeof createPortrait>
+let initialized=false
+let worker: Worker|undefined
 let start = 0
+let staticEntry=false
+
+// Keep the reveal running while the phone prepares WebGL. If setup is slow,
+// finish that reveal with the photo and use particles for taps and replays.
+async function preparePortrait(){
+  const el=canvas.value
+  const img=image.value
+  if(initialized||!el||!img?.naturalWidth||!visible.value||calm.value)return
+  initialized=true
+  if(!compact.value){
+    cloud=createPortrait(el,img)
+    return
+  }
+  if(!el.transferControlToOffscreen || typeof createImageBitmap==='undefined' || typeof Worker==='undefined')return
+  try{
+    const bitmap=await createImageBitmap(img,{resizeWidth:480,resizeHeight:480})
+    if(!canvas.value){bitmap.close();return}
+    const renderer=new Worker(new URL('./portrait.worker.ts', import.meta.url),{type:'module'})
+    worker=renderer
+    const surface=el.transferControlToOffscreen()
+    let pending=false
+    renderer.onerror=stopWorker
+    renderer.onmessage=({data})=>{
+      if(data==='unavailable')return stopWorker()
+      if(data==='painted'){pending=false;return}
+      if(start&&performance.now()-start>300)staticEntry=true
+      cloud={
+        render(...args){
+          if(pending)return
+          pending=true
+          renderer.postMessage(args)
+        },
+        dispose:stopWorker,
+      }
+    }
+    renderer.postMessage({surface,image:bitmap},[surface,bitmap])
+  }catch{
+    stopWorker()
+  }
+}
+function stopWorker(){
+  worker?.terminate()
+  worker=undefined
+  cloud=undefined
+}
 let previousPose = ''
+let pixels = 480
+let lastDraw=0
+function measure(){
+  if(!canvas.value)return
+  const limit=compact.value?480:1460
+  pixels=Math.max(1,Math.min(limit,Math.round(canvas.value.clientWidth*devicePixelRatio)))
+}
+useResizeObserver(canvas,measure)
 let burstAt = -Infinity
 let px = 0,
   py = 0,
@@ -32,31 +87,38 @@ let px = 0,
   y = 0,
   drag = 0,
   angle = 0
-let pointer: { id: number; x: number } | undefined
+let pointer: { id: number; x: number; y:number } | undefined
 
 function intro() {
   if (calm.value) return
   start = performance.now()
+  staticEntry=false
   replay.value++
+  resume()
 }
 function begin(event: PointerEvent) {
   if (calm.value || !event.isPrimary || event.button !== 0) return
-  pointer = { id: event.pointerId, x: event.clientX }
+  pointer = { id: event.pointerId, x: event.clientX,y:event.clientY }
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 }
 function activate(event: MouseEvent) {
-  if (event.detail === 0) burstAt = performance.now()
+  if (event.detail === 0) {
+    burstAt = performance.now()
+    resume()
+  }
 }
 function finish(event: PointerEvent) {
-  if (event.type === 'pointerup' && pointer && Math.abs(pointer.x - event.clientX) < 5)
+  if (event.type === 'pointerup' && pointer && Math.hypot(pointer.x - event.clientX,pointer.y-event.clientY) < 5){
     burstAt = performance.now()
+    resume()
+  }
   drag = 0
   pointer = undefined
 }
 useEventListener(hero, 'pointermove', (event: PointerEvent) => {
+  if (event.pointerType === 'touch') return
   if (pointer?.id === event.pointerId)
     drag = Math.max(-1, Math.min(1, (event.clientX - pointer.x) / 170))
-  if (event.pointerType === 'touch') return
   px = (2 * event.clientX) / innerWidth - 1
   py = (2 * event.clientY) / innerHeight - 1
 })
@@ -66,40 +128,49 @@ useEventListener(hero, 'pointerleave', () => {
 function frame() {
   if (!scene.value || !image.value || !canvas.value) return
   const t = performance.now()
-  const scroll = Math.min(
-    1,
-    Math.max(0, -hero.value!.getBoundingClientRect().left / hero.value!.clientWidth),
-  )
+  const mobile=compact.value
+  if(mobile && moving.value){
+    start=0
+    burstAt=-Infinity
+  }
+  if(mobile && t-lastDraw<32)return
+  lastDraw=t
+  const scroll=mobile?0:Math.max(0,-Number(hero.value?.dataset.travel||0))
   const entry = start ? Math.max(0, 1 - (t - start) / 1550) : 0
   const burst = Math.max(0, 1 - Math.abs(t - burstAt - 320) / 520)
   const scatter = Math.max(entry, burst * 0.84, Math.max(0, scroll - 0.15) * 0.8)
   x += (px - x) * 0.065
   y += (py - y) * 0.065
   angle += (drag - angle) * 0.12
+  if(!mobile){
   const style = scene.value.style
   style.setProperty('--x', x.toFixed(3))
   style.setProperty('--y', y.toFixed(3))
   style.setProperty('--turn', angle.toFixed(3))
   style.setProperty('--scroll', scroll.toFixed(3))
   style.setProperty('--scatter', scatter.toFixed(3))
+  }
   const amount = Math.min(1, scatter * 3 + Math.abs(angle) * 5)
-  const pose = [scatter.toFixed(3), angle.toFixed(3), y.toFixed(3), hero.value!.clientWidth].join(
+  const pose = [scatter.toFixed(3), angle.toFixed(3), y.toFixed(3), pixels].join(
     ',',
   )
-  if (cloud && amount > 0.006 && pose !== previousPose)
-    cloud.render(scatter, angle * 0.6 + scatter * 0.5, y * 0.11 * amount)
+  const particles=cloud && !(staticEntry&&entry>0&&burst===0)
+  if (particles && cloud && amount > 0.006 && pose !== previousPose)
+    cloud.render(scatter, angle * 0.6 + scatter * 0.5, y * 0.11 * amount,pixels,mobile)
   previousPose = pose
-  canvas.value.style.opacity = cloud ? String(amount) : '0'
-  image.value.style.opacity = String(1 - (cloud ? amount : scatter))
+  canvas.value.style.opacity = particles ? String(amount) : '0'
+  image.value.style.opacity = String(1 - (particles ? amount : scatter))
+  if(mobile && entry===0 && burst===0 && amount<.006)pause()
 }
 const { pause, resume } = useRafFn(frame, { immediate: false })
 watch(
-  [visible, calm],
+  [visible, calm,compact],
   () => {
+    measure()
+    if(compact.value)scene.value?.removeAttribute('style')
     if (visible.value && !calm.value) {
       resume()
-      if (!cloud && canvas.value && image.value?.naturalWidth)
-        cloud = createPortrait(canvas.value, image.value)
+      void preparePortrait()
     } else pause()
     if (calm.value && scene.value) {
       scene.value.removeAttribute('style')
@@ -118,11 +189,12 @@ onMounted(async () => {
     img.style.opacity = '0'
   }
   await img.decode().catch(() => undefined)
-  if (canvas.value && img.naturalWidth && !calm.value) {
-    cloud ??= createPortrait(canvas.value, img)
-  }
+  void preparePortrait()
 })
-onUnmounted(() => cloud?.dispose())
+onUnmounted(() => {
+  if(worker)stopWorker()
+  else cloud?.dispose()
+})
 </script>
 <template>
   <section id="home" class="panel" ref="hero" aria-label="Introduction">
@@ -340,9 +412,7 @@ onUnmounted(() => cloud?.dispose())
 .portrait canvas {
   mix-blend-mode: screen;
 }
-.portrait canvas {
-  mask-image: radial-gradient(closest-side, black 62%, transparent 99%);
-}
+
 
 .portrait img {
   width: 100%;
@@ -821,4 +891,10 @@ onUnmounted(() => cloud?.dispose())
     width: 47vw;
   }
 }
+@media (pointer:coarse),(max-width:760px) {
+  .portrait img {animation:arrive 1.35s ease-out backwards}
+
+  .dial {animation:none}
+}
+@keyframes arrive { from { transform:scale(.86) } }
 </style>

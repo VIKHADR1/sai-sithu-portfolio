@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { compact } from '@/motion'
 // Parallel grid lines projected towards the center of the room.
 const depth = [0.32, 0.37, 0.435, 0.52, 0.65, 0.88, 1.35, 2.1]
-const dust = Array.from({ length: 490 }, (_, i) => ({
+const dust = Array.from({ length: compact.value ? 105 : 490 }, (_, i) => ({
   x: Math.random() * 1600,
   y: Math.random() * 900,
   radius: i % 7 === 0 ? 1.6 : 0.8,

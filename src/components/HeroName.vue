@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { profile } from '@/data/portfolio'
+import { compact } from '@/motion'
 
 // Advance widths for Barlow Condensed Light at 125px. Place the letters along the front of a shallow arc.
 const advances = [51, 49, 26, 25, 51, 26, 51, 59, 59, 25, 55, 59, 51, 56]
@@ -42,7 +43,7 @@ const letters = [...profile.name.toUpperCase()]
         <g class="rise" :style="{ '--delay': item.delay + 's' }">
           <g class="glyph">
             <text
-              v-for="z in 8"
+              v-for="z in compact ? [2,5,8] : [1,2,3,4,5,6,7,8]"
               :key="z"
               fill="url(#metal)"
               :x="-(9 - z) * item.t * 0.9"
@@ -76,6 +77,9 @@ svg {
 }
 .rise {
   animation: lock 1s cubic-bezier(0.2, 0.85, 0.22, 1) calc(0.44s + var(--delay)) both;
+}
+@media (pointer:coarse), (max-width:760px) {
+  h1 {filter:none}
 }
 .glyph {
   pointer-events: visiblePainted;

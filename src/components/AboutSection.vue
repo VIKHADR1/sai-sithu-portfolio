@@ -72,7 +72,6 @@ img {
   width: 100%;
   height: auto;
   transform: scale(1.035);
-  translate: calc(var(--travel) * 4%) 0;
   transition: transform 0.8s cubic-bezier(0.18, 0.74, 0.22, 1);
 }
 figure:hover .frame {

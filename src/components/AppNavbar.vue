@@ -22,6 +22,7 @@ defineEmits<{ step: [direction: number] }>()
 
   <nav aria-label="Page sections">
     <div class="track">
+      <span class="progress" aria-hidden="true" />
       <a
         v-for="(link, i) in navLinks"
         :key="link.id"
@@ -119,7 +120,7 @@ nav {
   margin: 0 4px;
 }
 .track::before,
-.track::after {
+.progress {
   content: '';
   position: absolute;
   top: 12px;
@@ -127,9 +128,10 @@ nav {
   background: #ffffff42;
   width: 100%;
 }
-.track::after {
+.progress {
   background: var(--accent);
-  width: var(--progress, 0%);
+  transform-origin: left;
+  transform: scaleX(0);
 }
 .track a {
   position: relative;
@@ -295,7 +297,7 @@ nav {
     align-items: center;
   }
   .track::before,
-  .track::after {
+  .progress {
     display: none;
   }
   .track a {

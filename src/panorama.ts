@@ -2,7 +2,8 @@ import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { navLinks } from '@/data/portfolio'
-import { calm } from '@/motion'
+import { calm,compact,moving } from '@/motion'
+import { drawOrbit,resetOrbit } from '@/orbit'
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max))
 
@@ -23,29 +24,48 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   let trail = 0
   let trailFrame = 0
   let trailTime = 0
+  let restTimer = 0
+  let room: SVGElement|null
+  let progressLine: HTMLElement|null
+  let photo: HTMLElement|null
+
+  function reportMovement(){
+    moving.value=true
+    clearTimeout(restTimer)
+    restTimer=window.setTimeout(()=>{moving.value=false},160)
+  }
+
+  function paint(at:number){
+    for (let i=Math.max(0,Math.floor(at));i<=Math.ceil(at);i++){
+      const panel=panels.value[i]
+      if(panel?.classList.contains('in-view'))drawOrbit(panel,i-at,trail)
+    }
+  }
 
   // Layers coast independently without moving the scroll position.
   function settle(now: number) {
     trail *= Math.exp(-Math.max(0, now - trailTime) / 145)
     trailTime = now
     if (Math.abs(trail) < 0.0001) trail = 0
-    strip.value?.style.setProperty('--trail', String(trail))
+    if(!request && !calm.value)paint(position.value)
     trailFrame = trail ? requestAnimationFrame(settle) : 0
   }
 
-  function update(instant = false) {
+  function update(instant = false,offset?:number) {
     const el = strip.value
     if (!el || !width) return
-    if (el.scrollTop) el.scrollTop = 0
-    const at = clamp(el.scrollLeft / width, panels.value.length - 1)
+    const at = clamp(offset ?? el.scrollLeft / width, panels.value.length - 1)
     const delta = at - position.value
+    if(!instant && !delta)return
     position.value = at
+    if(delta && !instant)reportMovement()
     if (instant || calm.value) {
       cancelAnimationFrame(trailFrame)
       trailFrame = trail = 0
-      el.style.removeProperty('--trail')
+
     } else if (delta) {
-      trail = Math.max(-0.095, Math.min(0.095, trail + delta))
+      const limit=compact.value ? .032:.095
+      trail = Math.max(-limit, Math.min(limit, trail + delta))
       if (!trailFrame) {
         trailTime = performance.now()
         trailFrame = requestAnimationFrame(settle)
@@ -56,27 +76,22 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     const start = starts[segment]!
     const end = starts[segment + 1] ?? start + 1
     const progress = (segment + (at - start) / (end - start)) / (navLinks.length - 1)
-    const css = document.documentElement.style
-    css.setProperty('--progress', progress * 100 + '%')
-    css.setProperty('--depth', String(calm.value ? 0.55 : 1 - 0.74 * Math.min(1, at)))
-    css.setProperty('--drift', calm.value ? '0vw' : -Math.sin(at * 0.8) * 2 + 'vw')
-
-    // An orbit in X/Z around the vertical axis. Each item uses its own
-    // radius, depth and pivot. Fade the far side before it changes visibility.
-    panels.value.forEach((panel, i) => {
-      const t = i - at
-      const visible = Math.abs(t) < (calm.value ? 1 : 0.8)
-      panel.classList.toggle('in-view', visible)
-      if (!visible) return
-      const angle = (t * Math.PI) / 2
-      panel.style.setProperty('--travel', String(t))
-      panel.style.setProperty('--distance', String(Math.abs(t)))
-      panel.style.setProperty(
-        '--sweep',
-        String(0.61 * Math.sin(angle) - 0.025 * Math.sin(4 * angle)),
-      )
-      panel.style.setProperty('--recession', String(1 - Math.cos(angle)))
+    // Keep motion local to the elements it affects. Inherited variables on
+    // the document or the strip invalidate every SVG node on every frame.
+    if (progressLine) progressLine.style.transform = 'scaleX('+progress+')'
+    if (room){
+      room.style.opacity=String(calm.value ? .55:1-.74*Math.min(1,at))
+      room.style.transform = calm.value||compact.value?'scale(1.04)':'translateX('+(-Math.sin(at*.8)*2)+'vw) scale(1.04)'
+    }
+    panels.value.forEach((panel,i)=>{
+      const t=i-at
+      const visible=Math.abs(t)<(calm.value?1:.8)
+      panel.classList.toggle('in-view',visible)
+      if(!visible)return
+      panel.dataset.travel=String(t)
+      if(panel.id==='about' && photo)photo.style.translate=calm.value?'':(t*4)+'% 0'
     })
+    if (!calm.value)paint(at)
   }
   function stop() {
     cancelAnimationFrame(request)
@@ -87,8 +102,9 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     lastTime = now
     interpolated += (target - interpolated) * (1 - Math.exp(-dt / 115))
     const done = Math.abs(target - interpolated) * width < 0.65
-    strip.value!.scrollLeft = (done ? target : interpolated) * width
-    update()
+    const offset=Math.round((done?target:interpolated)*width)/width
+    strip.value!.scrollLeft = offset * width
+    update(false,offset)
     request = done ? 0 : requestAnimationFrame(animate)
   }
   function go(index: number, instant = false) {
@@ -96,7 +112,7 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     if (instant || calm.value) {
       stop()
       strip.value!.scrollLeft = target * width
-      update(true)
+      update(true,target)
     } else if (!request) {
       lastTime = performance.now()
       interpolated = strip.value!.scrollLeft / width
@@ -129,7 +145,13 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     if (e.touches.length !== 1) return
     const dy = touchY - e.touches[0]!.clientY
     if (Math.abs(dy) > Math.abs(touchX - e.touches[0]!.clientX))
-      go(origin + dy / (innerHeight * 0.65))
+      {
+        // A finger already supplies the easing. Follow it directly instead
+        // of continually restarting the wheel animation behind the gesture.
+        const offset=clamp(origin+dy/(innerHeight*.65),panels.value.length-1)
+        strip.value!.scrollLeft=Math.round(offset*width)
+        update(false,Math.round(offset*width)/width)
+      }
   }
   function keyboard(e: KeyboardEvent) {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
@@ -199,6 +221,9 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   })
   onMounted(() => {
     const el = strip.value!
+    room=document.querySelector('.space svg')
+    progressLine=document.querySelector('.track .progress')
+    photo=el.querySelector('#about figure img')
     width = el.clientWidth
     panels.value = Array.from(el.querySelectorAll('.panel'))
     starts = navLinks.map((link) => panelIndex(link.id))
@@ -218,6 +243,7 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     strip,
     'scroll',
     () => {
+      if(strip.value?.scrollTop)strip.value.scrollTop=0
       if (!request) update()
     },
     { passive: true },
@@ -227,9 +253,14 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   useEventListener('wheel', wheel, { passive: false })
   useEventListener('keydown', keyboard)
   useEventListener('click', navigate)
-  watch(calm, () => go(position.value, true))
+  watch(calm, () => {
+    if(calm.value&&strip.value) resetOrbit(strip.value)
+    go(position.value, true)
+  })
   onUnmounted(() => {
     stop()
+    clearTimeout(restTimer)
+    moving.value=false
     cancelAnimationFrame(trailFrame)
   })
   return { chapter, step, first, last }

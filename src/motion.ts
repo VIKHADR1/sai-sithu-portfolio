@@ -1,6 +1,8 @@
-import { computed, watchEffect } from 'vue'
-import { usePreferredReducedMotion, useStorage } from '@vueuse/core'
+import { computed, shallowRef, watchEffect } from 'vue'
+import { useMediaQuery, usePreferredReducedMotion, useStorage } from '@vueuse/core'
 
+export const compact = useMediaQuery('(pointer: coarse), (max-width: 760px)')
+export const moving = shallowRef(false)
 const preference = usePreferredReducedMotion()
 const paused = useStorage<boolean | null>('ssp-motion-paused', null, undefined, {
   serializer: { read: (value) => value === 'true', write: (value) => String(value) },

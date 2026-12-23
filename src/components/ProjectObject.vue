@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { calm } from '@/motion'
+import { calm,compact,moving } from '@/motion'
 import type { Project } from '@/data/portfolio'
 import { requestFrame } from './projectRenderer'
 
@@ -46,9 +46,9 @@ function draw(now: number) {
   frame = 0
   if (!visible || failed || calm.value) return
   frame = requestAnimationFrame(draw)
-  if (now - last < 31) return
+  if (now - last < (compact.value ? 40 : 31)) return
   last = now
-  const travel = Number(panel?.style.getPropertyValue('--travel') || 0)
+  const travel = Number(panel?.dataset.travel || 0)
   rx += (my * 0.68 - rx) * 0.14
   ry += (mx * 1.1 - ry) * 0.14
   const x = rx + Math.sin(now * 0.0008) * 0.066
@@ -58,6 +58,9 @@ function draw(now: number) {
 
 function redraw() {
   cancelAnimationFrame(frame)
+  // Keep the last frame (or its matching poster) on the moving layer.
+  // Once the swipe ends, only the closest model needs to run on a phone.
+  if(compact.value && panel && (moving.value || Math.abs(Number(panel.dataset.travel)) > .5))return
   if (visible && !calm.value) frame = requestAnimationFrame(draw)
 }
 
@@ -80,13 +83,18 @@ onMounted(() => {
     observer.observe(canvas.value!)
   }
 })
-useResizeObserver(canvas, () => {
+function resize() {
+  if(!canvas.value)return
+  const ratio=Math.min(devicePixelRatio,compact.value?1.2:1.75)
   size = Math.max(
-    320,
-    Math.min(960, Math.round(canvas.value!.clientWidth * Math.min(devicePixelRatio, 1.75))),
+    256,
+    Math.min(compact.value?420:960, Math.round(canvas.value.clientWidth * ratio)),
   )
   redraw()
-})
+}
+useResizeObserver(canvas,resize)
+watch(compact,resize)
+watch(moving,()=>{if(compact.value&&panel)redraw()})
 watch(calm, () => show(visible))
 onUnmounted(() => {
   visible = false
@@ -156,6 +164,9 @@ canvas {
   animation: float 5.5s ease-in-out infinite;
   transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
   filter: drop-shadow(0 22px 18px #0009);
+}
+@media (pointer:coarse), (max-width:760px) {
+  .float {filter:none}
 }
 .sculpture:hover .float {
   scale: 1.07;
