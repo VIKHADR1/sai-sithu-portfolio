@@ -1,55 +1,32 @@
 <script setup lang="ts">
+import { ArrowLeft } from '@lucide/vue'
 import { profile } from '@/data/portfolio'
-
-const year = new Date().getFullYear()
 </script>
-
 <template>
-  <footer class="footer">
-    <div class="container footer-inner">
-      <p>
-        &copy; {{ year }} <strong>{{ profile.name }}</strong>. Built with Vue.js
-      </p>
-      <div class="footer-links">
-        <a :href="profile.github" target="_blank" rel="noopener">GitHub</a>
-        <a :href="`mailto:${profile.email}`">Email</a>
-      </div>
-    </div>
+  <footer>
+    <p>© {{ new Date().getFullYear() }} {{ profile.name }}<span> · Built with Vue.js</span></p>
+    <a href="#home" class="text-link"><ArrowLeft :size="17" /> Back to start</a>
   </footer>
 </template>
-
 <style scoped>
-.footer {
-  padding: 2rem 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.footer-inner {
+footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 3svh 0 0;
+  margin-top: 6svh;
 }
-
-.footer-inner strong {
-  color: var(--color-text);
+p {
+  font: 12px var(--body);
+  color: var(--muted);
 }
-
-.footer-links {
-  display: flex;
-  gap: 1.5rem;
-}
-
-.footer-links a {
-  color: var(--color-text-muted);
-  text-decoration: none;
-  transition: color 0.25s ease;
-}
-
-.footer-links a:hover {
-  color: var(--color-accent);
+@media (max-width: 620px) {
+  span {
+    display: none;
+  }
+  .text-link {
+    font-size: 13px;
+  }
 }
 </style>

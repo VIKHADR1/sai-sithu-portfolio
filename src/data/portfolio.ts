@@ -1,4 +1,8 @@
-import profilePhoto from '@/assets/Profile-Photo.JPG'
+import posture from '@/assets/posture.webp'
+import aural from '@/assets/aural.webp'
+import campus from '@/assets/campus.webp'
+import stockflow from '@/assets/stockflow.webp'
+import profilePhoto from '@/assets/sai-about.webp'
 
 export const profile = {
   name: 'Sai Sithu Phyo',
@@ -9,8 +13,11 @@ export const profile = {
   phone: '0618095740',
   email: 'saisithuphyo123@gmail.com',
   github: 'https://github.com/VIKHADR1',
-  summary:
-    'Software Engineering graduate with hands-on experience developing backend web applications using PHP Laravel, Java Spring Boot and MySQL. Experienced in designing relational databases, developing RESTful APIs, implementing business logic, and maintaining web applications. Successfully developed an Inventory Management System during internship at GenTech House. Strong problem-solving skills with a passion for building scalable and efficient software solutions.',
+  summary: [
+    'I’m based in Chiang Rai, Thailand, where I studied software engineering at Mae Fah Luang University. I got my start as a freelance frontend developer in 2023.',
+    'What draws me to animation is the timing. It reminds me of playing guitar, where a brief pause can change the feel of an entire phrase.',
+    'In my free time, I’m usually listening to music or getting lost in a game. When I want a break from screens, I go for a swim.',
+  ],
 }
 
 export const experience = [
@@ -19,12 +26,10 @@ export const experience = [
     company: 'GenTech House',
     period: '2025 – 2026',
     highlights: [
-      'Developed an Inventory Management System using PHP Laravel and MySQL.',
-      'Designed and maintained complex relational database schemas.',
-      'Implemented backend business logic and data processing workflows.',
-      'Developed and integrated RESTful APIs.',
-      'Performed testing, debugging, and performance optimization.',
-      'Collaborated with team members throughout the software development lifecycle.',
+      'Built the Laravel backend for an inventory system that connects product records, customer orders and service teams.',
+      'Designed the MySQL schema and REST endpoints for creating, editing and retrieving orders with multiple line items.',
+      'Kept order totals consistent by saving line items and recalculating prices within a single database transaction.',
+      'Traced defects across the API and database, tested fixes and refined queries with the development team.',
     ],
   },
   {
@@ -32,48 +37,110 @@ export const experience = [
     company: 'InAct Tech',
     period: '2023 – 2025 (Remote)',
     highlights: [
-      'Developed responsive web interfaces using JavaScript and Bootstrap.',
-      'Worked directly with clients to gather requirements and deliver solutions.',
-      'Improved website usability and mobile responsiveness.',
+      'Worked directly with clients to turn business requirements into page layouts and interactive workflows.',
+      'Built responsive interfaces in JavaScript and Bootstrap, adapting navigation and content to desktop and mobile screens.',
+      'Reviewed usability with clients and refined the interfaces through successive rounds of feedback.',
     ],
   },
 ]
 
 export const projects = [
   {
-    title: 'Inventory Management System',
-    technologies: ['PHP Laravel', 'MySQL'],
+    id: 'aural',
+    title: 'Aural',
+    type: 'Interactive ear training',
+    poster: aural,
+    site: 'https://aural-practice.onrender.com/',
+    repo: profile.github + '/EarTrainingApp',
+    technologies: ['React', 'Tone.js', 'Spring Boot', 'PostgreSQL'],
     description:
-      'Built a web-based inventory management platform with inventory tracking, reporting, and user management features. Designed normalized database structures to improve data integrity.',
-    icon: '📦',
+      'I turned listening practice into seven progressive training tracks. Musicians can compare notes, recognize chords and revisit the intervals they find hardest.',
   },
   {
-    title: 'E-Commerce Platform',
-    technologies: ['Vue.js', 'Spring Boot', 'MySQL'],
+    id: 'campuspulse',
+    title: 'CampusPulse',
+    type: 'Campus events platform',
+    poster: campus,
+    site: 'https://campuspulse-discover.onrender.com/',
+    repo: profile.github + '/Event-Finder',
+    technologies: ['Next.js', 'TypeScript', 'Drizzle', 'PostgreSQL'],
     description:
-      'Developed a full-stack e-commerce application with backend APIs, product management, and order processing modules integrated with the frontend.',
-    icon: '🛒',
+      'Students can find events and join a waitlist when seats fill up. I built the registration, check-in and attendance tools that keep organizers and students in sync.',
   },
   {
-    title: 'Healthcare App with AI Assistant',
-    technologies: ['Flutter', 'Python', 'LangChain'],
+    id: 'stockflow',
+    title: 'Stockflow',
+    type: 'Inventory management system',
+    poster: stockflow,
+    site: 'https://stockflow-vikhadr.onrender.com/',
+    repo: profile.github + '/Inventory-Management-Web-App',
+    technologies: ['Laravel', 'Vue.js', 'PostgreSQL'],
     description:
-      'Developed a healthcare mobile application with a personalized AI assistant that provides user-specific interactions and recommendations based on user data and context.',
-    icon: '🏥',
+      'I built the API and relational data model that connect stock, customer orders and service teams. Each account has its own inventory, with a public tour for trying the workflow.',
+  },
+  {
+    id: 'posture-pal',
+    title: 'Posture Pal',
+    type: 'Desktop companion',
+    poster: posture,
+    site: 'https://vikhadr1.github.io/Posture-Pal/',
+    repo: profile.github + '/Posture-Pal',
+    technologies: ['TypeScript', 'Electron', 'MediaPipe'],
+    description:
+      'I built a desktop fox that nudges you when you slouch, cheers when you sit up, and naps when you step away. Pose detection runs locally so camera footage stays on your device.',
+  },
+] as const
+
+export type Project = (typeof projects)[number]
+export type ProjectId = Project['id']
+
+export const skills = [
+  {
+    title: 'Agentic coding',
+    description:
+      'Break features into tasks for coding agents, define acceptance criteria, review diffs and verify changes with tests.',
+  },
+  {
+    title: 'AI development',
+    description:
+      'Connect language models to relevant data with retrieval-augmented generation and run computer vision models on device.',
+  },
+  {
+    title: 'System design',
+    description:
+      'Map how services exchange data, separate responsibilities and design relational schemas that protect data integrity.',
+  },
+  {
+    title: 'Full-stack engineering',
+    description:
+      'Build responsive interfaces, authenticated REST APIs and the business logic behind them.',
+  },
+  {
+    title: 'Performance & reliability',
+    description:
+      'Trace bugs across the stack, optimize SQL queries and test critical paths before shipping.',
   },
 ]
 
-export const skills = {
-  languages: [
-    'PHP (Laravel)',
-    'Java (Spring Boot)',
-    'JavaScript (Vue.js, Bootstrap)',
-    'Python (LangChain)',
-    'Dart (Flutter)',
-  ],
-  databases: ['MySQL', 'Firebase', 'SQL Query Optimization'],
-  soft: ['Problem Solving', 'Critical Thinking', 'Team Collaboration', 'Fast Learning'],
-}
+export const stack = [
+  'PHP',
+  'Laravel',
+  'Java',
+  'Spring Boot',
+  'JavaScript',
+  'TypeScript',
+  'Vue.js',
+  'React',
+  'Next.js',
+  'Bootstrap',
+  'Python',
+  'LangChain',
+  'Dart',
+  'Flutter',
+  'MySQL',
+  'PostgreSQL',
+  'Firebase',
+]
 
 export const education = [
   {
@@ -101,11 +168,12 @@ export const activities = [
 ]
 
 export const navLinks = [
-  { id: 'home', label: 'Home' },
-  { id: 'about', label: 'About' },
-  { id: 'experience', label: 'Experience' },
+  { id: 'home', label: 'Intro' },
   { id: 'projects', label: 'Projects' },
+  { id: 'experience', label: 'Experience' },
   { id: 'skills', label: 'Skills' },
-  { id: 'education', label: 'Education' },
+  { id: 'about', label: 'About' },
   { id: 'contact', label: 'Contact' },
 ]
+
+export const numberLabel = (value: number) => String(value).padStart(2, '0')

@@ -1,190 +1,353 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
-import { navLinks } from '@/data/portfolio'
+import { ArrowUpRight, ArrowRight, ArrowLeft, Pause, Play } from '@lucide/vue'
+import { navLinks, numberLabel, profile } from '@/data/portfolio'
+import { calm, toggleMotion } from '@/motion'
 
-const isScrolled = ref(false)
-const activeSection = ref('home')
-const mobileOpen = ref(false)
-
-const scrollTo = (id: string) => {
-  mobileOpen.value = false
-  const el = document.getElementById(id)
-  el?.scrollIntoView({ behavior: 'smooth' })
-}
-
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 40
-
-  const sections = navLinks.map((l) => l.id)
-  for (const id of [...sections].reverse()) {
-    const el = document.getElementById(id)
-    if (el && window.scrollY >= el.offsetTop - 120) {
-      activeSection.value = id
-      break
-    }
-  }
-}
-
-onMounted(() => window.addEventListener('scroll', handleScroll, { passive: true }))
-onUnmounted(() => window.removeEventListener('scroll', handleScroll))
+defineProps<{ active: number; first: boolean; last: boolean }>()
+defineEmits<{ step: [direction: number] }>()
 </script>
 
 <template>
-  <nav class="navbar" :class="{ scrolled: isScrolled }">
-    <div class="navbar-inner container">
-      <button class="logo" @click="scrollTo('home')">
-        <span class="logo-bracket">&lt;</span>SSP<span class="logo-bracket">/&gt;</span>
-      </button>
+  <header>
+    <a class="signature" href="#home"
+      ><img src="/mark.svg" alt="" width="37" height="32" />{{ profile.name }}</a
+    >
+    <div class="controls">
+      <a class="text-link github" :href="profile.github" target="_blank" rel="noopener noreferrer"
+        >GitHub <ArrowUpRight :size="16"
+      /></a>
+      <a class="text-link" href="#contact">Let's talk <ArrowUpRight :size="17" /></a>
+    </div>
+  </header>
 
-      <button class="menu-toggle" aria-label="Toggle menu" @click="mobileOpen = !mobileOpen">
-        <span :class="{ open: mobileOpen }" />
-        <span :class="{ open: mobileOpen }" />
-        <span :class="{ open: mobileOpen }" />
+  <nav aria-label="Page sections">
+    <div class="track">
+      <a
+        v-for="(link, i) in navLinks"
+        :key="link.id"
+        :href="'#' + link.id"
+        :class="{ visited: i < active }"
+        :aria-current="active === i ? 'location' : undefined"
+      >
+        <span class="dot" />
+        <span class="caption"
+          ><span class="number">{{ numberLabel(i + 1) }}</span> {{ link.label }}</span
+        >
+      </a>
+    </div>
+    <div class="transport">
+      <button class="move" aria-label="Previous panel" :disabled="first" @click="$emit('step', -1)">
+        <ArrowLeft :size="18" />
       </button>
-
-      <ul class="nav-links" :class="{ open: mobileOpen }">
-        <li v-for="link in navLinks" :key="link.id">
-          <button :class="{ active: activeSection === link.id }" @click="scrollTo(link.id)">
-            {{ link.label }}
-          </button>
-        </li>
-      </ul>
+      <button
+        type="button"
+        class="motion"
+        :title="calm ? 'Enable animations' : 'Pause animations'"
+        :aria-label="calm ? 'Enable animations' : 'Pause animations'"
+        @click="toggleMotion"
+      >
+        <Play v-if="calm" :size="14" fill="currentColor" /><Pause
+          v-else
+          :size="14"
+          fill="currentColor"
+        />
+      </button>
+      <button class="move" aria-label="Next panel" :disabled="last" @click="$emit('step', 1)">
+        <ArrowRight :size="18" />
+      </button>
     </div>
   </nav>
 </template>
-
 <style scoped>
-.navbar {
+header,
+nav {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 100;
-  height: var(--nav-height);
-  transition:
-    background 0.35s ease,
-    box-shadow 0.35s ease,
-    backdrop-filter 0.35s ease;
-}
-
-.navbar.scrolled {
-  background: rgba(41, 49, 68, 0.85);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 1px 0 var(--color-border);
-}
-
-.navbar-inner {
+  z-index: 12;
+  inset-inline: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 100%;
+  padding: 0 var(--edge);
 }
-
-.logo {
-  font-family: var(--font-mono);
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #f8fafc;
-  background: none;
-  border: none;
-  cursor: pointer;
+header {
+  top: 0;
+  height: var(--top);
 }
-
-.logo-bracket {
-  color: var(--color-accent);
+header {
+  background: linear-gradient(#08080888, transparent);
 }
-
-.nav-links {
+nav {
+  background: linear-gradient(transparent, #080808bb);
+}
+.signature {
+  font-family: var(--display);
+}
+.signature,
+.controls {
   display: flex;
-  gap: 0.25rem;
-  list-style: none;
+  align-items: center;
 }
-
-.nav-links button {
-  background: none;
-  border: none;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  font-weight: 500;
-  padding: 0.5rem 0.85rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition:
-    color 0.25s ease,
-    background 0.25s ease;
+.signature {
+  font-size: clamp(22px, 1.8vw, 32px);
+  letter-spacing: -0.012em;
+  font-weight: 400;
+  gap: 13px;
 }
-
-.nav-links button:hover,
-.nav-links button.active {
-  color: #f8fafc;
-  background: rgba(239, 131, 84, 0.12);
+.signature img {
+  transition: transform 0.5s;
 }
-
-.menu-toggle {
-  display: none;
+.signature:hover img {
+  transform: rotateY(180deg) rotateZ(-12deg);
+}
+.controls {
+  gap: clamp(24px, 2.6vw, 48px);
+}
+.controls .text-link {
+  min-height: 42px;
+  gap: 9px;
+}
+nav {
+  bottom: 0;
+  height: var(--bottom);
+  gap: 3.3vw;
+}
+.track {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 4px;
+}
+.track::before,
+.track::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  height: 1px;
+  background: #ffffff42;
+  width: 100%;
+}
+.track::after {
+  background: var(--accent);
+  width: var(--progress, 0%);
+}
+.track a {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 45px;
+  width: 44px;
+  margin-inline: -22px;
   flex-direction: column;
-  gap: 5px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
+  align-items: center;
+  justify-content: space-between;
+  color: #aaa;
+  transition: color 0.25s;
 }
-
-.menu-toggle span {
-  display: block;
-  width: 24px;
-  height: 2px;
-  background: var(--color-text);
+.dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  margin-top: 9px;
+  flex: none;
+  background: #888;
+  border-radius: 50%;
   transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
+    background 0.3s,
+    box-shadow 0.3s,
+    transform 0.3s;
 }
-
-.menu-toggle span:nth-child(1).open {
-  transform: translateY(7px) rotate(45deg);
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: -12px -40px -28px;
 }
-
-.menu-toggle span:nth-child(2).open {
-  opacity: 0;
+.track a:last-of-type .dot::after {
+  right: -10px;
 }
-
-.menu-toggle span:nth-child(3).open {
-  transform: translateY(-7px) rotate(-45deg);
+.track a:first-of-type .dot::after {
+  left: -10px;
 }
-
-@media (max-width: 768px) {
-  .menu-toggle {
-    display: flex;
+.caption {
+  display: flex;
+  gap: 0.65em;
+  align-items: baseline;
+  font: 400 clamp(0.92rem, 1.17vw, 1.28rem) var(--body);
+  white-space: nowrap;
+  transition: transform 0.3s;
+}
+.number {
+  font-size: 0.8em;
+  color: #858585;
+}
+.track a:first-of-type .caption {
+  align-self: start;
+  margin-left: 18px;
+}
+.track a:last-of-type .caption {
+  align-self: end;
+  margin-right: 18px;
+}
+.track a:hover,
+.track [aria-current] {
+  color: white;
+}
+.track a:hover .caption {
+  transform: translateY(-3px);
+}
+.track a:hover .number,
+.track [aria-current] .number {
+  color: var(--accent);
+}
+.track a:hover .dot,
+.visited .dot,
+.track [aria-current] .dot {
+  background: var(--accent);
+}
+.track [aria-current] .dot {
+  transform: scale(1.45);
+  box-shadow:
+    0 0 0 3px #ff59292b,
+    0 0 10px #ff592966;
+}
+.track a:focus-visible {
+  outline: none;
+}
+.track a:focus-visible .caption {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+}
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.move {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  transition:
+    transform 0.25s,
+    color 0.25s;
+}
+.move:hover:enabled {
+  color: var(--accent);
+  transform: translateX(3px);
+}
+.move:first-child:hover:enabled {
+  transform: translateX(-3px);
+}
+.move:disabled {
+  opacity: 0.26;
+  cursor: default;
+}
+.motion {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff45;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.motion:hover {
+  background: var(--text);
+  color: black;
+}
+@media (max-width: 830px) {
+  .transport {
+    gap: 4px;
   }
-
-  .nav-links {
-    position: fixed;
-    top: var(--nav-height);
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    background: rgba(7, 11, 20, 0.97);
-    backdrop-filter: blur(16px);
-    padding: 1rem;
-    border-bottom: 1px solid var(--color-border);
-    transform: translateY(-120%);
-    opacity: 0;
-    pointer-events: none;
-    transition:
-      transform 0.35s ease,
-      opacity 0.35s ease;
+  .move {
+    width: 24px;
   }
-
-  .nav-links.open {
-    transform: translateY(0);
-    opacity: 1;
-    pointer-events: auto;
+}
+@media (max-width: 760px) {
+  .move {
+    display: none;
   }
-
-  .nav-links button {
-    width: 100%;
-    text-align: left;
-    padding: 0.85rem 1rem;
+  .signature {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .signature img {
+    width: 28px;
+  }
+  .controls .github,
+  .number {
+    display: none;
+  }
+  .controls {
+    gap: 18px;
+  }
+  .controls .text-link {
+    font-size: 15px;
+    min-height: 36px;
+    gap: 6px;
+  }
+  .track {
+    margin: 0;
+    display: grid;
+    grid-template-columns: 0.7fr 1.05fr 1.3fr 0.72fr 0.75fr 0.88fr;
+    align-items: center;
+  }
+  .track::before,
+  .track::after {
+    display: none;
+  }
+  .track a {
+    width: auto;
+    margin: 0;
+    justify-content: center;
+    gap: 7px;
+  }
+  .track a:first-of-type .caption,
+  .track a:last-of-type .caption {
+    align-self: auto;
+    margin: 0;
+  }
+  .dot {
+    margin: 0;
+    width: 5px;
+    height: 5px;
+  }
+  .dot::after {
+    display: none;
+  }
+  .caption {
+    font-size: clamp(11px, 3.1vw, 15px);
+    letter-spacing: -0.012em;
+  }
+  .motion {
+    width: 28px;
+    height: 28px;
+  }
+  nav {
+    padding: 0 3vw;
+    gap: 1.6vw;
+  }
+}
+@media (max-height: 560px) {
+  .track a {
+    height: 36px;
+  }
+  .controls .text-link {
+    min-height: 36px;
+  }
+  .motion {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 355px) {
+  .controls {
+    gap: 10px;
+  }
+  .signature {
+    font-size: 19px;
   }
 }
 </style>
