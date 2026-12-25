@@ -21,6 +21,9 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   let request = 0
   let lastTime = 0
   let interpolated = 0
+  let easing: 'normal' | 'finger' | 'intro' = 'normal'
+  let introFrom = 0
+  let elapsed = 0
   let trail = 0
   let trailFrame = 0
   let trailTime = 0
@@ -28,23 +31,6 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   let room: SVGElement|null
   let progressLine: HTMLElement|null
   let photo: HTMLElement|null
-  let opening: HTMLElement[] = []
-  let grouped = false
-
-  // Move two cached surfaces during the phone handoff. Keep the strip's
-  // native position for gestures, focus, and navigation history.
-  function paintOpening(at: number) {
-    for (const [i, layer] of opening.entries()) {
-      const t = i - at
-      const angle = t * Math.PI / 2
-      const scale = 1 / (1 + 3.3 * (1 - Math.cos(angle)))
-      const x = width * (.38 * Math.sin(angle) - t + trail * .25)
-      const fade = clamp((.8 - Math.abs(t)) / .34, 1)
-      const squeeze = Math.cos(t * Math.PI / 6)
-      layer.style.transform = `translate3d(${x}px,0,0) scale(${scale * squeeze},${scale})`
-      layer.style.opacity = String(fade * fade * (3 - 2 * fade))
-    }
-  }
 
   function reportMovement(){
     moving.value=true
@@ -53,10 +39,10 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   }
 
   function paint(at:number){
-    if (grouped) return paintOpening(at)
+    const opening = compact.value && at <= 1 && width <= 760 && width <= innerHeight
     for (let i=Math.max(0,Math.floor(at));i<=Math.ceil(at);i++){
       const panel=panels.value[i]
-      if(panel?.classList.contains('in-view'))drawOrbit(panel,i-at,trail)
+      if(panel?.classList.contains('in-view'))drawOrbit(panel,i-at,trail,opening)
     }
   }
 
@@ -76,15 +62,6 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     const delta = at - position.value
     if(!instant && !delta)return
     position.value = at
-    const groupOpening = compact.value && !calm.value && at <= 1
-    if (groupOpening !== grouped) {
-      grouped = groupOpening
-      for (const [i, layer] of opening.entries()) {
-        layer.style.willChange = grouped ? 'transform, opacity' : ''
-        if (grouped) resetOrbit(panels.value[i]!)
-        else layer.style.transform = layer.style.opacity = ''
-      }
-    }
     if(delta && !instant)reportMovement()
     if (instant || calm.value) {
       cancelAnimationFrame(trailFrame)
@@ -127,22 +104,36 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   function animate(now: number) {
     const dt = clamp(now - lastTime, 70)
     lastTime = now
-    interpolated += (target - interpolated) * (1 - Math.exp(-dt / 115))
-    const done = Math.abs(target - interpolated) * width < 0.65
+    if (easing === 'intro') {
+      // Ease out of rest instead of covering most of the orbit in the first few frames.
+      elapsed += Math.min(dt, 32)
+      const u = Math.min(1, elapsed / 680)
+      interpolated = introFrom + (target - introFrom) * u * u * (3 - 2 * u)
+    } else {
+      const response = easing === 'finger' ? 32 : 115
+      interpolated += (target - interpolated) * (1 - Math.exp(-dt / response))
+    }
+    const done = Math.abs(target - interpolated) * width < 0.5
     const offset=Math.round((done?target:interpolated)*width)/width
     strip.value!.scrollLeft = offset * width
     update(false,offset)
     request = done ? 0 : requestAnimationFrame(animate)
   }
-  function go(index: number, instant = false) {
+  function go(index: number, instant = false, finger = false) {
     target = clamp(index, panels.value.length - 1)
+    const intro = compact.value && position.value <= 1 && target <= 1 &&
+      Math.abs(target - position.value) > .6 && Number.isInteger(target)
+    const next = finger ? 'finger' : intro ? 'intro' : 'normal'
+    if (next !== easing || next === 'intro') stop()
+    easing = next
     if (instant || calm.value) {
       stop()
       strip.value!.scrollLeft = target * width
       update(true,target)
     } else if (!request) {
       lastTime = performance.now()
-      interpolated = strip.value!.scrollLeft / width
+      interpolated = introFrom = position.value
+      elapsed = 0
       request = requestAnimationFrame(animate)
     }
   }
@@ -173,9 +164,13 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     const dy = touchY - e.touches[0]!.clientY
     if (Math.abs(dy) > Math.abs(touchX - e.touches[0]!.clientX))
       {
-        // A finger already supplies the easing. Follow it directly instead
-        // of continually restarting the wheel animation behind the gesture.
         const offset=clamp(origin+dy/(innerHeight*.65),panels.value.length-1)
+        // Coalesce uneven touch samples into one orbit update per display frame.
+        if (compact.value && !calm.value && offset <= 1 && position.value <= 1) {
+          go(offset, false, true)
+          return
+        }
+        if (request) stop()
         strip.value!.scrollLeft=Math.round(offset*width)
         update(false,Math.round(offset*width)/width)
       }
@@ -253,7 +248,6 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     photo=el.querySelector('#about figure img')
     width = el.clientWidth
     panels.value = Array.from(el.querySelectorAll('.panel'))
-    opening = [el.querySelector<HTMLElement>('.home-plane')!, panels.value[1]!.querySelector<HTMLElement>('.container')!]
     starts = navLinks.map((link) => panelIndex(link.id))
     const initial = history.state?.portfolioPosition ?? panelIndex(route.hash.slice(1))
     go(initial, true)
@@ -281,7 +275,7 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   useEventListener('wheel', wheel, { passive: false })
   useEventListener('keydown', keyboard)
   useEventListener('click', navigate)
-  watch([calm, compact], () => {
+  watch(calm, () => {
     if(calm.value&&strip.value) resetOrbit(strip.value)
     go(position.value, true)
   })

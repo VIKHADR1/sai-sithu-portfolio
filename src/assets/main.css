@@ -60,6 +60,12 @@ body,
 .panel.in-view [data-orbit] {
   pointer-events: auto;
 }
+@media (max-width: 760px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  #home.in-view [data-orbit],
+  .projects > .panel:first-child.in-view [data-orbit] {
+    will-change: transform, opacity;
+  }
+}
 [data-orbit='left'] {
   --anchor: min(24vw, 390px);
 }
