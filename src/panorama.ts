@@ -28,6 +28,23 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   let room: SVGElement|null
   let progressLine: HTMLElement|null
   let photo: HTMLElement|null
+  let opening: HTMLElement[] = []
+  let grouped = false
+
+  // Move two cached surfaces during the phone handoff. Keep the strip's
+  // native position for gestures, focus, and navigation history.
+  function paintOpening(at: number) {
+    for (const [i, layer] of opening.entries()) {
+      const t = i - at
+      const angle = t * Math.PI / 2
+      const scale = 1 / (1 + 3.3 * (1 - Math.cos(angle)))
+      const x = width * (.38 * Math.sin(angle) - t + trail * .25)
+      const fade = clamp((.8 - Math.abs(t)) / .34, 1)
+      const squeeze = Math.cos(t * Math.PI / 6)
+      layer.style.transform = `translate3d(${x}px,0,0) scale(${scale * squeeze},${scale})`
+      layer.style.opacity = String(fade * fade * (3 - 2 * fade))
+    }
+  }
 
   function reportMovement(){
     moving.value=true
@@ -36,6 +53,7 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   }
 
   function paint(at:number){
+    if (grouped) return paintOpening(at)
     for (let i=Math.max(0,Math.floor(at));i<=Math.ceil(at);i++){
       const panel=panels.value[i]
       if(panel?.classList.contains('in-view'))drawOrbit(panel,i-at,trail)
@@ -58,6 +76,15 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     const delta = at - position.value
     if(!instant && !delta)return
     position.value = at
+    const groupOpening = compact.value && !calm.value && at <= 1
+    if (groupOpening !== grouped) {
+      grouped = groupOpening
+      for (const [i, layer] of opening.entries()) {
+        layer.style.willChange = grouped ? 'transform, opacity' : ''
+        if (grouped) resetOrbit(panels.value[i]!)
+        else layer.style.transform = layer.style.opacity = ''
+      }
+    }
     if(delta && !instant)reportMovement()
     if (instant || calm.value) {
       cancelAnimationFrame(trailFrame)
@@ -226,6 +253,7 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
     photo=el.querySelector('#about figure img')
     width = el.clientWidth
     panels.value = Array.from(el.querySelectorAll('.panel'))
+    opening = [el.querySelector<HTMLElement>('.home-plane')!, panels.value[1]!.querySelector<HTMLElement>('.container')!]
     starts = navLinks.map((link) => panelIndex(link.id))
     const initial = history.state?.portfolioPosition ?? panelIndex(route.hash.slice(1))
     go(initial, true)
@@ -253,7 +281,7 @@ export function usePanorama(strip: Ref<HTMLElement | undefined>) {
   useEventListener('wheel', wheel, { passive: false })
   useEventListener('keydown', keyboard)
   useEventListener('click', navigate)
-  watch(calm, () => {
+  watch([calm, compact], () => {
     if(calm.value&&strip.value) resetOrbit(strip.value)
     go(position.value, true)
   })

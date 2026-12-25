@@ -60,7 +60,12 @@ function redraw() {
   cancelAnimationFrame(frame)
   // Keep the last frame (or its matching poster) on the moving layer.
   // Once the swipe ends, only the closest model needs to run on a phone.
-  if(compact.value && panel && (moving.value || Math.abs(Number(panel.dataset.travel)) > .5))return
+  if (compact.value && panel) {
+    const travel = Number(panel.dataset.travel)
+    if (moving.value || Math.abs(travel) > .5) return
+    // Avoid starting the 3D renderer during a pause halfway out of the hero.
+    if (travel > .08 && panel.querySelector('#projects')) return
+  }
   if (visible && !calm.value) frame = requestAnimationFrame(draw)
 }
 
