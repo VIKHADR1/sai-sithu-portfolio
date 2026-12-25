@@ -20,6 +20,29 @@ watch(
   },
   { flush: 'post' },
 )
+
+// Observe individual rows so long mobile chapters unfold as they are read.
+watch(
+  [page, index, calm],
+  ([root, , paused], _, cleanup) => {
+    if (!root || paused || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting) continue
+          observer.unobserve(target)
+          target.classList.add('revealed')
+        }
+      },
+      { root, rootMargin: '0px 0px -4% 0px' },
+    )
+    root.querySelectorAll('.chapter, .chapter p, li, dl > div, .next').forEach((el) => {
+      if (!el.classList.contains('revealed')) observer.observe(el)
+    })
+    cleanup(() => observer.disconnect())
+  },
+  { flush: 'post' },
+)
 </script>
 <template>
   <main ref="page" class="case-page" v-if="project" tabindex="-1">
@@ -128,7 +151,7 @@ button:hover {
 .container {
   max-width: 1320px;
   font-size: clamp(18px, 1.5vw, 24px);
-  animation: arrive 0.7s ease-out;
+  --ease: cubic-bezier(0.18, 0.82, 0.24, 1);
 }
 .lead {
   display: grid;
@@ -252,6 +275,170 @@ dt {
 .next:hover svg {
   transform: translateX(20%);
   color: var(--accent);
+}
+/* The sculpture and headline arrive from opposite sides of the same orbit. */
+.lead .label,
+.lead p,
+.actions > * {
+  animation: arrive 0.62s var(--ease) backwards;
+}
+.lead h1 {
+  animation: unfold 0.85s var(--ease) 0.08s backwards;
+  transform-origin: left bottom;
+}
+h1 span {
+  display: inline-block;
+  animation: land 0.58s 0.56s backwards;
+}
+.lead p {
+  animation-delay: 0.21s;
+}
+.actions > :first-child {
+  animation-delay: 0.31s;
+}
+.actions > :last-child {
+  animation-delay: 0.4s;
+}
+.art {
+  animation: orbit-in 1.05s var(--ease) backwards;
+}
+.chapter,
+.next {
+  position: relative;
+}
+.chapter::before,
+.next::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent), #ff592933);
+  transform-origin: left;
+  opacity: 0;
+}
+.revealed::before {
+  animation: trace 1.25s var(--ease);
+}
+.revealed > h2,
+.revealed > div > h3,
+.next.revealed {
+  animation: unfold 0.75s var(--ease) backwards;
+  transform-origin: left bottom;
+}
+p.revealed,
+dl > .revealed,
+li.revealed {
+  animation: arrive 0.62s var(--ease) 0.08s backwards;
+}
+li.revealed:nth-child(2) {
+  animation-delay: 0.19s;
+}
+li.revealed:nth-child(3) {
+  animation-delay: 0.3s;
+}
+li.revealed svg {
+  animation: send 0.9s var(--ease) 0.4s 2;
+}
+li.revealed:nth-child(2) svg {
+  animation-delay: 0.65s;
+}
+dt,
+li h3,
+.next .label,
+button svg,
+header a svg {
+  transition:
+    color 0.3s,
+    translate 0.35s,
+    rotate 0.4s;
+}
+dl div:hover dt,
+li:hover h3 {
+  color: var(--accent);
+  translate: 5px 0;
+}
+header a:hover svg {
+  translate: -5px 0;
+}
+button:hover svg {
+  rotate: 12deg;
+}
+.next:hover .label {
+  translate: 12px 0;
+}
+.next:active svg {
+  transform: translateX(45%) scale(0.85);
+}
+@supports (animation-timeline: scroll()) {
+  html:not([data-calm]) header::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    animation: read-progress linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+@keyframes read-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes send {
+  45% {
+    transform: translateX(8px);
+    opacity: 0.3;
+  }
+  46% {
+    transform: translateX(-8px);
+    opacity: 0;
+  }
+}
+@keyframes trace {
+  from {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes orbit-in {
+  from {
+    opacity: 0;
+    transform: translateX(12%) scale(0.72) rotate(14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.025) rotate(-2deg);
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(850px) translateX(-18px) rotateX(42deg);
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6em);
+  }
+  55% {
+    transform: translateY(0);
+  }
+  75% {
+    transform: translateY(-0.12em);
+  }
 }
 @keyframes arrive {
   from {
