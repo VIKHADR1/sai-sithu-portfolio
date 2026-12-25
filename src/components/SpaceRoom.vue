@@ -102,4 +102,7 @@ svg {
     transform: scale(2.3);
   }
 }
+@media (pointer:coarse), (max-width:760px) {
+  svg {animation:none;will-change:opacity}
+}
 </style>

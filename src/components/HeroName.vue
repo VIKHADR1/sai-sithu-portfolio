@@ -80,6 +80,8 @@ svg {
 }
 @media (pointer:coarse), (max-width:760px) {
   h1 {filter:none}
+  .rise {animation:none}
+  svg {animation:lock .6s ease-out .1s backwards}
 }
 .glyph {
   pointer-events: visiblePainted;

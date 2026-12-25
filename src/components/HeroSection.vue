@@ -26,10 +26,9 @@ let cloud: ReturnType<typeof createPortrait>
 let initialized=false
 let worker: Worker|undefined
 let start = 0
-let staticEntry=false
+let pendingTap=false
 
-// Keep the reveal running while the phone prepares WebGL. If setup is slow,
-// finish that reveal with the photo and use particles for taps and replays.
+// On phones, reserve WebGL for an explicit portrait interaction.
 async function preparePortrait(){
   const el=canvas.value
   const img=image.value
@@ -51,7 +50,6 @@ async function preparePortrait(){
     renderer.onmessage=({data})=>{
       if(data==='unavailable')return stopWorker()
       if(data==='painted'){pending=false;return}
-      if(start&&performance.now()-start>300)staticEntry=true
       cloud={
         render(...args){
           if(pending)return
@@ -60,6 +58,7 @@ async function preparePortrait(){
         },
         dispose:stopWorker,
       }
+      if(pendingTap) scatterPortrait()
     }
     renderer.postMessage({surface,image:bitmap},[surface,bitmap])
   }catch{
@@ -91,9 +90,12 @@ let pointer: { id: number; x: number; y:number } | undefined
 
 function intro() {
   if (calm.value) return
-  start = performance.now()
-  staticEntry=false
   replay.value++
+  if(compact.value){
+    image.value?.animate([{transform:'scale(.86)',opacity:0},{transform:'none',opacity:1}],{duration:650,easing:'ease-out'})
+    return
+  }
+  start = performance.now()
   resume()
 }
 function begin(event: PointerEvent) {
@@ -101,16 +103,27 @@ function begin(event: PointerEvent) {
   pointer = { id: event.pointerId, x: event.clientX,y:event.clientY }
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 }
+function scatterPortrait(){
+  if(calm.value || !visible.value || (compact.value && moving.value))return
+  if(compact.value && !cloud){
+    pendingTap=true
+    image.value?.animate([{transform:'none'},{transform:'scale(.94)'},{transform:'none'}],250)
+    void preparePortrait()
+    return
+  }
+  pendingTap=false
+  burstAt=performance.now()
+  resume()
+}
+watch(moving, active=>{if(active)pendingTap=false})
 function activate(event: MouseEvent) {
   if (event.detail === 0) {
-    burstAt = performance.now()
-    resume()
+    scatterPortrait()
   }
 }
 function finish(event: PointerEvent) {
   if (event.type === 'pointerup' && pointer && Math.hypot(pointer.x - event.clientX,pointer.y-event.clientY) < 5){
-    burstAt = performance.now()
-    resume()
+    scatterPortrait()
   }
   drag = 0
   pointer = undefined
@@ -154,7 +167,7 @@ function frame() {
   const pose = [scatter.toFixed(3), angle.toFixed(3), y.toFixed(3), pixels].join(
     ',',
   )
-  const particles=cloud && !(staticEntry&&entry>0&&burst===0)
+  const particles=cloud
   if (particles && cloud && amount > 0.006 && pose !== previousPose)
     cloud.render(scatter, angle * 0.6 + scatter * 0.5, y * 0.11 * amount,pixels,mobile)
   previousPose = pose
@@ -167,12 +180,12 @@ watch(
   [visible, calm,compact],
   () => {
     measure()
-    if(compact.value)scene.value?.removeAttribute('style')
-    if (visible.value && !calm.value) {
+    if (visible.value && !calm.value && !compact.value) {
       resume()
       void preparePortrait()
     } else pause()
-    if (calm.value && scene.value) {
+    if ((compact.value || calm.value) && scene.value) {
+      pendingTap=false
       scene.value.removeAttribute('style')
       image.value!.style.opacity = '1'
       canvas.value!.style.opacity = '0'
@@ -183,13 +196,14 @@ watch(
   { immediate: true },
 )
 onMounted(async () => {
+  if(compact.value)return
   const img = image.value!
   if (!calm.value && (!location.hash || location.hash === '#home')) {
     start = performance.now()
     img.style.opacity = '0'
   }
   await img.decode().catch(() => undefined)
-  void preparePortrait()
+  if(!compact.value)void preparePortrait()
 })
 onUnmounted(() => {
   if(worker)stopWorker()
@@ -892,9 +906,15 @@ onUnmounted(() => {
   }
 }
 @media (pointer:coarse),(max-width:760px) {
-  .portrait img {animation:arrive 1.35s ease-out backwards}
+  #home,.art,.portrait img {mix-blend-mode:normal}
+  .portrait::before {display:none}
+  .portrait img {
+    animation:arrive .65s ease-out backwards;
+    mask-image:radial-gradient(ellipse 50% 55% at 50% 48%,black 61%,transparent 98%);
+  }
+  #home .pitch > * {animation-duration:.5s;animation-delay:.12s}
 
   .dial {animation:none}
 }
-@keyframes arrive { from { transform:scale(.86) } }
+@keyframes arrive { from { opacity:0; transform:scale(.86) } }
 </style>

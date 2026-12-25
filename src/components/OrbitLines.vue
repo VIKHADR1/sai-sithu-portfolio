@@ -99,5 +99,11 @@ ellipse {
   .glow,.ember,.satellite {filter:none}
   .glow {stroke-width:9;opacity:.16}
   .ember {r:7px}
+  .ember,.satellite {animation-play-state:paused}
+  ellipse {animation:none}
+  svg {animation:open-ring .65s ease-out backwards}
+}
+@keyframes open-ring {
+  from {opacity:0;transform:scaleX(.5)}
 }
 </style>
