@@ -1,6 +1,29 @@
 import type { ProjectId } from './portfolio'
+import player from '@/assets/screenshots/aural/player.webp'
+import tracks from '@/assets/screenshots/aural/tracks.webp'
+import intervals from '@/assets/screenshots/aural/intervals.webp'
+import practice from '@/assets/screenshots/aural/practice.webp'
+import discover from '@/assets/screenshots/campuspulse/discover.webp'
+import waitlist from '@/assets/screenshots/campuspulse/waitlist.webp'
+import student from '@/assets/screenshots/campuspulse/student.webp'
+import organizer from '@/assets/screenshots/campuspulse/organizer.webp'
+import dashboard from '@/assets/screenshots/stockflow/dashboard.webp'
+import products from '@/assets/screenshots/stockflow/products.webp'
+import orders from '@/assets/screenshots/stockflow/orders.webp'
+import editor from '@/assets/screenshots/stockflow/editor.webp'
+import desktop from '@/assets/screenshots/posture-pal/desktop.webp'
+import settings from '@/assets/screenshots/posture-pal/settings.webp'
+import night from '@/assets/screenshots/posture-pal/night.webp'
+import guide from '@/assets/screenshots/posture-pal/guide.webp'
+
+export type Screenshot = {
+  src: string
+  title: string
+  alt: string
+}
 
 type CaseStudy = {
+  screenshots: Screenshot[]
   decision: string
   design: string
   architecture: [string, string][]
@@ -11,6 +34,28 @@ type CaseStudy = {
 
 export const caseStudies: Record<ProjectId, CaseStudy> = {
   aural: {
+    screenshots: [
+      {
+        src: player,
+        title: 'Pitch player',
+        alt: 'Aural’s piano keyboard with middle C selected and controls for instrument and volume.',
+      },
+      {
+        src: tracks,
+        title: 'Training tracks',
+        alt: 'Seven ear training tracks with a preview exercise for each skill.',
+      },
+      {
+        src: intervals,
+        title: 'Interval guide',
+        alt: 'A staff shows the perfect fifth from C to G alongside controls to compare thirds.',
+      },
+      {
+        src: practice,
+        title: 'Note recognition',
+        alt: 'A listening exercise in C major with E selected on the keyboard and a hint open.',
+      },
+    ],
     decision: 'How do you score an answer exactly once?',
     design:
       'A musician who loses their connection after answering a question should be able to retry without gaining extra progress. The client sends an idempotency key with each submission. The Spring Boot API stores the result in a transaction and returns the saved result when it sees the same key again.',
@@ -49,6 +94,28 @@ export const caseStudies: Record<ProjectId, CaseStudy> = {
     ],
   },
   campuspulse: {
+    screenshots: [
+      {
+        src: discover,
+        title: 'Event discovery',
+        alt: 'CampusPulse event cards show dates, venues, points and the number of seats left.',
+      },
+      {
+        src: waitlist,
+        title: 'Waitlist filter',
+        alt: 'The waitlist filter shows a full debate night with a button to join the queue.',
+      },
+      {
+        src: student,
+        title: 'Student dashboard',
+        alt: 'A student’s progress toward three events, upcoming registrations and verified attendance.',
+      },
+      {
+        src: organizer,
+        title: 'Organizer console',
+        alt: 'A list of upcoming events with attendee counts and links to each roster.',
+      },
+    ],
     decision: 'Who gets the last seat?',
     design:
       'A capacity check can go stale between reading the seat count and writing a registration. I lock the event row inside the transaction so requests for the same event take turns. When a student cancels, the first person on the waitlist moves up. The registration ID breaks ties between identical queue times.',
@@ -90,6 +157,28 @@ export const caseStudies: Record<ProjectId, CaseStudy> = {
     ],
   },
   stockflow: {
+    screenshots: [
+      {
+        src: dashboard,
+        title: 'Sales dashboard',
+        alt: 'Stockflow’s sales chart, top products, order totals and recent activity.',
+      },
+      {
+        src: products,
+        title: 'Product catalog',
+        alt: 'A searchable inventory table with product descriptions, quantities and unit prices.',
+      },
+      {
+        src: orders,
+        title: 'Customer orders',
+        alt: 'Orders listed by customer with totals, fulfillment status and service assignments.',
+      },
+      {
+        src: editor,
+        title: 'Order editor',
+        alt: 'An order for two monitors and a USB-C hub with a calculated total and assigned team.',
+      },
+    ],
     decision: 'How should an order survive a failed edit?',
     design:
       'An order is only valid when its total agrees with its line items. I designed the Laravel API to validate the request, fetch product prices in one query and calculate the total on the server. An edit replaces the items and updates the total in one transaction. If a write fails, the previous order stays intact.',
@@ -131,6 +220,28 @@ export const caseStudies: Record<ProjectId, CaseStudy> = {
     ],
   },
   'posture-pal': {
+    screenshots: [
+      {
+        src: desktop,
+        title: 'Desktop companion',
+        alt: 'Pal the fox greets the user beside controls to start the camera and keep Pal on top.',
+      },
+      {
+        src: settings,
+        title: 'Reminder settings',
+        alt: 'Posture Pal settings for notifications, snooze duration and posture recalibration.',
+      },
+      {
+        src: night,
+        title: 'Dark mode preview',
+        alt: 'Hearts appear around Pal when the user pets the fox on the dark download page.',
+      },
+      {
+        src: guide,
+        title: 'Setup guide',
+        alt: 'Instructions for installing Posture Pal, calibrating posture and moving the floating fox.',
+      },
+    ],
     decision: 'Can a posture coach work without uploading video?',
     design:
       'The Windows app asks for camera access, then measures five seconds of upright posture to establish a personal baseline. MediaPipe processes frames locally at up to three samples per second. The fox reacts to sustained changes in posture. Snoozing the companion for 15 to 60 minutes shuts off the camera.',

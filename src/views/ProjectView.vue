@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, ArrowRight, Pause, Play } from '@lucide/vue'
 import { projects, numberLabel } from '@/data/portfolio'
 import { caseStudies } from '@/data/caseStudies'
 import { calm, toggleMotion } from '@/motion'
-import ProjectObject from '@/components/ProjectObject.vue'
+import ProjectGallery from '@/components/ProjectGallery.vue'
 
 const route = useRoute()
 const index = computed(() => projects.findIndex((p) => p.id === route.params.id))
@@ -71,7 +71,7 @@ watch(
             /></a>
           </div>
         </div>
-        <ProjectObject class="art" :project="project" />
+        <ProjectGallery :project-name="project.title" :screenshots="study.screenshots" />
       </section>
       <section class="chapter">
         <h2>System design</h2>
@@ -161,16 +161,12 @@ button:hover {
   margin-bottom: 6svh;
   min-height: 63svh;
 }
-.art {
-  max-width: 70svh;
-  justify-self: center;
-}
 .label,
 h1 span {
   color: var(--accent);
 }
 h1 {
-  font-size: clamp(76px, 10vw, 154px);
+  font-size: min(9.5vw, 142px);
   margin: 0.05em 0 0.2em;
 }
 p,
@@ -276,9 +272,9 @@ dt {
   transform: translateX(20%);
   color: var(--accent);
 }
-/* The sculpture and headline arrive from opposite sides of the same orbit. */
 .lead .label,
 .lead p,
+.lead .gallery,
 .actions > * {
   animation: arrive 0.62s var(--ease) backwards;
 }
@@ -298,9 +294,6 @@ h1 span {
 }
 .actions > :last-child {
   animation-delay: 0.4s;
-}
-.art {
-  animation: orbit-in 1.05s var(--ease) backwards;
 }
 .chapter,
 .next {
@@ -412,16 +405,6 @@ button:hover svg {
     opacity: 0;
   }
 }
-@keyframes orbit-in {
-  from {
-    opacity: 0;
-    transform: translateX(12%) scale(0.72) rotate(14deg);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.025) rotate(-2deg);
-  }
-}
 @keyframes unfold {
   from {
     opacity: 0;
@@ -453,12 +436,8 @@ button:hover svg {
   .lead {
     display: flex;
     flex-direction: column-reverse;
-    gap: 20px;
+    gap: 30px;
     align-items: start;
-  }
-  .art {
-    width: min(74vw, 38svh);
-    align-self: center;
   }
   .chapter,
   ol,
